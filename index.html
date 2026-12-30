@@ -1,0 +1,2172 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Corrida do Alfabeto 3D</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='16' fill='%23339af0'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='38'>🚗</text></svg>" />
+  <style>
+    :root {
+      --font-kids: 'Fredoka', 'Nunito', 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #72c8ff;
+      font-family: var(--font-kids);
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+    }
+
+    /* HUD Layer */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 18px 18px;
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      width: 100%;
+    }
+
+    /* Progress Ribbon (top-left) */
+    .progress-card {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.92);
+      border: 4px solid #ffffff;
+      border-radius: 22px;
+      padding: 8px 14px;
+      box-shadow: 0 8px 20px rgba(24, 90, 157, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 190px;
+      max-width: 340px;
+    }
+
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 800;
+      color: #2c4c7e;
+    }
+
+    .stars-badge {
+      background: #fff3b0;
+      color: #b86b00;
+      padding: 2px 10px;
+      border-radius: 999px;
+      border: 2px solid #ffd43b;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .alphabet-strip {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .alpha-pill {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      transition: transform 0.25s ease, background 0.25s ease;
+    }
+
+    .alpha-pill.done {
+      background: #51cf66;
+      color: #ffffff;
+      box-shadow: 0 3px 0 #2f9e44;
+    }
+
+    .alpha-pill.current {
+      background: #ff922b;
+      color: #ffffff;
+      transform: scale(1.16);
+      box-shadow: 0 4px 0 #d9480f, 0 0 0 3px #ffe8cc;
+    }
+
+    .alpha-pill.next {
+      background: #edf2ff;
+      color: #748ffc;
+      border: 2px dashed #bac8ff;
+    }
+
+    /* Target Letter Card (top-center) */
+    .target-card {
+      pointer-events: auto;
+      background: rgba(255, 255, 255, 0.96);
+      border: 5px solid #ffd43b;
+      border-radius: 28px;
+      padding: 8px 20px;
+      box-shadow: 0 10px 24px rgba(24, 90, 157, 0.25);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .target-card:hover {
+      transform: scale(1.04);
+    }
+
+    .target-card:active {
+      transform: scale(0.97);
+    }
+
+    .target-label {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.1;
+    }
+
+    .target-label span:first-child {
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #5c7cfa;
+    }
+
+    .target-label span:last-child {
+      font-size: 12px;
+      font-weight: 700;
+      color: #868e96;
+    }
+
+    .target-letter-box {
+      width: 62px;
+      height: 62px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #ff6b6b, #ff922b);
+      color: #ffffff;
+      font-size: 42px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 0 #d9480f;
+      animation: pulseLetter 1.8s ease-in-out infinite;
+    }
+
+    @keyframes pulseLetter {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.07); }
+    }
+
+    .speak-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: #e7f5ff;
+      border: 3px solid #74c0fc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 22px;
+    }
+
+    /* Action Buttons (top-right) */
+    .hud-actions {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.94);
+      border: 3px solid #ffffff;
+      border-radius: 16px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      color: #2b4c7e;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: 0 5px 0 rgba(24, 90, 157, 0.2), 0 6px 14px rgba(24, 90, 157, 0.16);
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .icon-btn:hover {
+      background: #ffffff;
+      transform: translateY(-2px);
+    }
+
+    .icon-btn:active {
+      transform: translateY(2px);
+    }
+
+    .icon-btn.muted {
+      opacity: 0.72;
+      background: #f1f3f5;
+    }
+
+    /* Feedback Banner (center-top below target) */
+    #feedback-banner {
+      position: fixed;
+      top: 114px;
+      left: 50%;
+      transform: translateX(-50%) scale(0.8);
+      opacity: 0;
+      pointer-events: none;
+      padding: 10px 26px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+      transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
+      z-index: 15;
+      white-space: nowrap;
+    }
+
+    #feedback-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    #feedback-banner.success {
+      background: linear-gradient(90deg, #ff6b6b, #fcc419, #51cf66, #339af0, #cc5de8);
+      border: 4px solid #ffffff;
+    }
+
+    #feedback-banner.gentle {
+      background: linear-gradient(90deg, #ffa94d, #ffd43b);
+      color: #5c3200;
+      text-shadow: none;
+      border: 4px solid #ffffff;
+    }
+
+    /* Bottom Touch/Keyboard Arrow Controls */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      width: 100%;
+      padding: 0 10px;
+    }
+
+    .arrow-btn {
+      pointer-events: auto;
+      width: 86px;
+      height: 86px;
+      border-radius: 26px;
+      border: 5px solid #ffffff;
+      background: linear-gradient(180deg, #4dabf7 0%, #228be6 100%);
+      color: #ffffff;
+      font-size: 42px;
+      font-weight: 900;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 0 #1864ab, 0 12px 24px rgba(0, 0, 0, 0.22);
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.15s ease;
+    }
+
+    .arrow-btn span.key-hint {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      opacity: 0.9;
+      margin-top: -4px;
+    }
+
+    .arrow-btn:hover {
+      background: linear-gradient(180deg, #74c0fc 0%, #339af0 100%);
+    }
+
+    .arrow-btn.pressed,
+    .arrow-btn:active {
+      transform: translateY(6px) scale(0.96);
+      box-shadow: 0 2px 0 #1864ab, 0 4px 10px rgba(0, 0, 0, 0.2);
+      background: linear-gradient(180deg, #ffd43b 0%, #ff922b 100%);
+    }
+
+    .helper-pill {
+      background: rgba(255, 255, 255, 0.86);
+      color: #2c4c7e;
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-size: 15px;
+      font-weight: 800;
+      border: 3px solid #ffffff;
+      box-shadow: 0 6px 14px rgba(24, 90, 157, 0.16);
+      margin-bottom: 10px;
+    }
+
+    /* Overlay Screens (Start & Victory) */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at center, rgba(114, 200, 255, 0.72), rgba(34, 139, 230, 0.82));
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      transition: opacity 0.3s ease;
+    }
+
+    .overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .modal-card {
+      background: #ffffff;
+      border: 6px solid #ffd43b;
+      border-radius: 36px;
+      padding: 28px 34px;
+      max-width: 560px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 22px 48px rgba(15, 58, 112, 0.32);
+    }
+
+    .game-title {
+      margin: 0 0 6px;
+      font-size: clamp(28px, 4.5vw, 40px);
+      font-weight: 900;
+      color: #1c7ed6;
+      line-height: 1.15;
+    }
+
+    .game-subtitle {
+      margin: 0 0 18px;
+      font-size: 17px;
+      font-weight: 700;
+      color: #495057;
+    }
+
+    .option-group {
+      background: #f8f9fa;
+      border: 2px solid #e9ecef;
+      border-radius: 22px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .option-title {
+      font-size: 14px;
+      font-weight: 800;
+      color: #495057;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .mode-pills {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .mode-btn {
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      padding: 10px 18px;
+      border-radius: 16px;
+      border: 3px solid #dee2e6;
+      background: #ffffff;
+      color: #495057;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-btn.active {
+      background: #339af0;
+      color: #ffffff;
+      border-color: #1c7ed6;
+      box-shadow: 0 4px 0 #1864ab;
+      transform: translateY(-2px);
+    }
+
+    .color-dots {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .color-dot {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 4px solid #ffffff;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .color-dot.active {
+      transform: scale(1.22);
+      box-shadow: 0 0 0 4px #ffd43b, 0 4px 10px rgba(0, 0, 0, 0.25);
+    }
+
+    .controls-guide {
+      display: flex;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin: 14px 0 22px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #2b4c7e;
+    }
+
+    .guide-chip {
+      background: #e7f5ff;
+      border: 2px solid #a5d8ff;
+      padding: 7px 14px;
+      border-radius: 14px;
+    }
+
+    .play-btn {
+      font-family: inherit;
+      font-size: 28px;
+      font-weight: 900;
+      color: #ffffff;
+      background: linear-gradient(180deg, #51cf66 0%, #2f9e44 100%);
+      border: 5px solid #ffffff;
+      border-radius: 26px;
+      padding: 14px 44px;
+      cursor: pointer;
+      box-shadow: 0 8px 0 #237032, 0 14px 28px rgba(47, 158, 68, 0.35);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .play-btn:hover {
+      transform: translateY(-2px) scale(1.03);
+    }
+
+    .play-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 3px 0 #237032;
+    }
+
+    .secondary-btn {
+      font-family: inherit;
+      font-size: 20px;
+      font-weight: 800;
+      color: #ffffff;
+      background: linear-gradient(180deg, #ff922b 0%, #e8590c 100%);
+      border: 4px solid #ffffff;
+      border-radius: 22px;
+      padding: 12px 28px;
+      cursor: pointer;
+      box-shadow: 0 6px 0 #b33f00;
+      margin-top: 12px;
+    }
+
+    .victory-letters {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin: 14px 0 20px;
+    }
+
+    .victory-chip {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: #51cf66;
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 900;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #error-box {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #e7f5ff;
+      color: #1864ab;
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 32px;
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    @media (max-width: 720px) {
+      .progress-card {
+        min-width: 140px;
+        padding: 6px 10px;
+      }
+      .alpha-pill {
+        width: 28px;
+        height: 28px;
+        font-size: 15px;
+      }
+      .target-card {
+        padding: 6px 12px;
+        gap: 8px;
+      }
+      .target-letter-box {
+        width: 48px;
+        height: 48px;
+        font-size: 32px;
+      }
+      .arrow-btn {
+        width: 70px;
+        height: 70px;
+        font-size: 34px;
+      }
+      .helper-pill {
+        display: none;
+      }
+      .icon-btn span.btn-text {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="Pista 3D da Corrida do Alfabeto"></canvas>
+
+  <!-- HUD -->
+  <div id="hud">
+    <div class="hud-top">
+      <div class="progress-card" aria-label="Progresso no alfabeto">
+        <div class="progress-header">
+          <span>🚗 Alfabeto</span>
+          <span class="stars-badge" id="stars-counter">⭐ 0 / 10</span>
+        </div>
+        <div class="alphabet-strip" id="alphabet-strip"></div>
+      </div>
+
+      <button class="target-card" id="target-card" type="button" title="Clique para ouvir a letra de novo">
+        <div class="target-label">
+          <span>Próxima letra</span>
+          <span>Toque para ouvir</span>
+        </div>
+        <div class="target-letter-box" id="target-letter">A</div>
+        <div class="speak-icon" aria-hidden="true">🔊</div>
+      </button>
+
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-sound" type="button" title="Ligar ou desligar sons e voz">
+          <span id="sound-icon">🔊</span>
+          <span class="btn-text">Voz</span>
+        </button>
+        <button class="icon-btn" id="btn-speed" type="button" title="Mudar velocidade do jogo">
+          <span id="speed-icon">🐢</span>
+          <span class="btn-text" id="speed-text">Devagar</span>
+        </button>
+        <button class="icon-btn" id="btn-fullscreen" type="button" title="Tela cheia (Tecla F)">
+          <span>⛶</span>
+          <span class="btn-text" id="fs-text">Tela Cheia</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="feedback-banner" role="status" aria-live="polite"></div>
+
+    <div class="hud-bottom">
+      <button class="arrow-btn" id="btn-left" type="button" aria-label="Mover carro para a esquerda">
+        <span>⬅</span>
+        <span class="key-hint">ESQUERDA</span>
+      </button>
+
+      <div class="helper-pill" id="helper-pill">
+        ⬅️ ➡️ Use as setas ou clique no portal com a letra certa!
+      </div>
+
+      <button class="arrow-btn" id="btn-right" type="button" aria-label="Mover carro para a direita">
+        <span>➡</span>
+        <span class="key-hint">DIREITA</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Start Overlay -->
+  <div class="overlay" id="start-overlay">
+    <div class="modal-card">
+      <h1 class="game-title">🚗 Corrida do Alfabeto 3D</h1>
+      <p class="game-subtitle">Guie o carrinho pelo portal com a próxima letra do alfabeto!</p>
+
+      <div class="option-group">
+        <div class="option-title">Escolha o desafio</div>
+        <div class="mode-pills">
+          <button class="mode-btn active" type="button" data-mode="initial">🌟 Início (A até J)</button>
+          <button class="mode-btn" type="button" data-mode="full">🌈 Completo (A até Z)</button>
+        </div>
+      </div>
+
+      <div class="option-group">
+        <div class="option-title">Cor do carrinho</div>
+        <div class="color-dots" id="color-dots">
+          <button class="color-dot active" type="button" data-color="#ff4757" style="background:#ff4757" aria-label="Vermelho"></button>
+          <button class="color-dot" type="button" data-color="#339af0" style="background:#339af0" aria-label="Azul"></button>
+          <button class="color-dot" type="button" data-color="#ff6b9d" style="background:#ff6b9d" aria-label="Rosa"></button>
+          <button class="color-dot" type="button" data-color="#2ecc71" style="background:#2ecc71" aria-label="Verde"></button>
+          <button class="color-dot" type="button" data-color="#9775fa" style="background:#9775fa" aria-label="Roxo"></button>
+        </div>
+      </div>
+
+      <div class="controls-guide">
+        <div class="guide-chip">⌨️ Setas ⬅️ ➡️</div>
+        <div class="guide-chip">👆 Clique no Portal</div>
+        <div class="guide-chip">💛 Sem Game Over!</div>
+      </div>
+
+      <button class="play-btn" id="btn-start" type="button">JOGAR! ▶</button>
+    </div>
+  </div>
+
+  <!-- Victory Overlay -->
+  <div class="overlay hidden" id="victory-overlay">
+    <div class="modal-card">
+      <h1 class="game-title">🎉 Parabéns, Campeão! 🏆</h1>
+      <p class="game-subtitle" id="victory-subtitle">Você acertou todas as letras na ordem certa!</p>
+      <div class="victory-letters" id="victory-letters"></div>
+      <div style="display:flex; flex-direction:column; align-items:center; gap:8px;">
+        <button class="play-btn" id="btn-play-again" type="button">JOGAR DE NOVO! 🔄</button>
+        <button class="secondary-btn" id="btn-continue-z" type="button" style="display:none;">CONTINUAR ATÉ O Z! 🚀</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Fallback Error Message -->
+  <div id="error-box">
+    <div>
+      <h2>🚗 Ops! Não foi possível carregar o motor 3D (Three.js).</h2>
+      <p>Verifique se o Chromebook está conectado à internet para carregar a biblioteca Three.js e recarregue a página.</p>
+    </div>
+  </div>
+
+  <!-- Resilient Three.js Loader (works via file:// and https:// on Chromebooks) -->
+  <script>
+    (function loadThreeWithFallback() {
+      const urls = [
+        'https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',
+        'https://unpkg.com/three@0.149.0/build/three.min.js'
+      ];
+      let idx = 0;
+
+      function tryNext() {
+        if (window.THREE) {
+          initAlphabetGame();
+          return;
+        }
+        if (idx >= urls.length) {
+          document.getElementById('error-box').style.display = 'flex';
+          return;
+        }
+        const s = document.createElement('script');
+        s.src = urls[idx++];
+        s.onload = function () {
+          if (window.THREE) {
+            initAlphabetGame();
+          } else {
+            tryNext();
+          }
+        };
+        s.onerror = tryNext;
+        document.head.appendChild(s);
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', tryNext);
+      } else {
+        tryNext();
+      }
+    })();
+
+    function initAlphabetGame() {
+      /* =========================================================
+         1. ALPHABET & SPEECH (Web Speech API pt-BR)
+         ========================================================= */
+      const FULL_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+      const INITIAL_ALPHABET = FULL_ALPHABET.slice(0, 10); // A até J
+
+      // Clear phonetic names in pt-BR so every letter sounds natural and crisp on ChromeOS
+      const LETTER_SPEECH_PT = {
+        A: 'Á', B: 'Bê', C: 'Cê', D: 'Dê', E: 'É', F: 'Éfe', G: 'Gê',
+        H: 'Agá', I: 'Í', J: 'Jóta', K: 'Cá', L: 'Éle', M: 'Ême', N: 'Êne',
+        O: 'Ó', P: 'Pê', Q: 'Quê', R: 'Érre', S: 'Ésse', T: 'Tê', U: 'Ú',
+        V: 'Vê', W: 'Dáblio', X: 'Xís', Y: 'Ípsilom', Z: 'Zê'
+      };
+
+      const PRAISES = [
+        'Muito bem!',
+        'Isso mesmo!',
+        'Parabéns!',
+        'Que demais!',
+        'Você conseguiu!',
+        'Show de bola!'
+      ];
+
+      let ptVoice = null;
+      let soundEnabled = true;
+
+      function refreshVoices() {
+        if (!('speechSynthesis' in window)) return;
+        const voices = window.speechSynthesis.getVoices() || [];
+        // Prefer Google Português do Brasil or any pt-BR voice
+        ptVoice =
+          voices.find(v => /pt[-_]br/i.test(v.lang) && /google|luciana|maria|francisca/i.test(v.name)) ||
+          voices.find(v => /pt[-_]br/i.test(v.lang)) ||
+          voices.find(v => /^pt/i.test(v.lang)) ||
+          null;
+      }
+
+      if ('speechSynthesis' in window) {
+        refreshVoices();
+        window.speechSynthesis.onvoiceschanged = refreshVoices;
+      }
+
+      function speakPt(text, options = {}) {
+        if (!soundEnabled || !('speechSynthesis' in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'pt-BR';
+          if (ptVoice) utter.voice = ptVoice;
+          utter.rate = options.rate ?? 0.92;
+          utter.pitch = options.pitch ?? 1.12;
+          utter.volume = 1.0;
+          window.speechSynthesis.speak(utter);
+        } catch (e) {
+          // Ignore speech errors silently
+        }
+      }
+
+      function speakTargetLetter(letter, intro = false) {
+        const spoken = LETTER_SPEECH_PT[letter] || letter;
+        if (intro) {
+          speakPt(`Vamos encontrar a letra ${spoken}!`);
+        } else {
+          speakPt(`Letra ${spoken}!`);
+        }
+      }
+
+      /* =========================================================
+         2. CHEERFUL SOUND EFFECTS (Web Audio API - Zero Assets)
+         ========================================================= */
+      let audioCtx = null;
+
+      function ensureAudio() {
+        if (!soundEnabled) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playMoveSound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.08);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.09);
+      }
+
+      function playHappySound() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        // Bright marimba/chime rising major chord (C5 - E5 - G5 - C6)
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, i) => {
+          const t = now + i * 0.075;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = i === 3 ? 'triangle' : 'sine';
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.36);
+        });
+      }
+
+      function playGentleBoing() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(270, now);
+        osc.frequency.exponentialRampToValueAtTime(190, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(240, now + 0.24);
+        gain.gain.setValueAtTime(0.14, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.29);
+      }
+
+      function playVictoryFanfare() {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const melody = [
+          { f: 523.25, t: 0.0, d: 0.16 },
+          { f: 659.25, t: 0.14, d: 0.16 },
+          { f: 783.99, t: 0.28, d: 0.16 },
+          { f: 1046.5, t: 0.44, d: 0.36 },
+          { f: 783.99, t: 0.72, d: 0.14 },
+          { f: 1046.5, t: 0.86, d: 0.52 }
+        ];
+        melody.forEach(n => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.f, now + n.t);
+          gain.gain.setValueAtTime(0.001, now + n.t);
+          gain.gain.linearRampToValueAtTime(0.18, now + n.t + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now + n.t);
+          osc.stop(now + n.t + n.d + 0.02);
+        });
+      }
+
+      /* =========================================================
+         3. THREE.JS SCENE SETUP (Lightweight for Chromebook)
+         ========================================================= */
+      const canvas = document.getElementById('game-canvas');
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'default'
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      const scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x74caff);
+      scene.fog = new THREE.Fog(0x9bdcff, 45, 118);
+
+      const camera = new THREE.PerspectiveCamera(
+        50,
+        window.innerWidth / window.innerHeight,
+        0.5,
+        150
+      );
+      camera.position.set(0, 5.7, 13.6);
+      camera.lookAt(0, 1.4, -5.5);
+
+      // Cheerful balanced daylight (keeps vibrant lane colors crisp, never washed out)
+      const hemiLight = new THREE.HemisphereLight(0xffffff, 0x69db7c, 0.72);
+      hemiLight.position.set(0, 40, 0);
+      scene.add(hemiLight);
+
+      const dirLight = new THREE.DirectionalLight(0xfff9e6, 0.52);
+      dirLight.position.set(14, 24, 16);
+      scene.add(dirLight);
+
+      /* =========================================================
+         4. WORLD: SKY, SUN, CLOUDS, COLORFUL 3-LANE TRACK, SCENERY
+         ========================================================= */
+      const LANE_X = [-3.4, 0, 3.4];
+      const CAR_Z = 4.9;
+
+      // Wide grassy ground
+      const groundGeo = new THREE.PlaneGeometry(240, 180);
+      const groundMat = new THREE.MeshLambertMaterial({ color: 0x51cf66 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, -0.05, -45);
+      scene.add(ground);
+
+      // Track base (white playful road border)
+      const trackBase = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.4, 160),
+        new THREE.MeshLambertMaterial({ color: 0xffffff })
+      );
+      trackBase.rotation.x = -Math.PI / 2;
+      trackBase.position.set(0, 0.0, -45);
+      scene.add(trackBase);
+
+      // 3 distinct colorful racing lanes + clickable lane strips
+      const laneColors = [0xff7aa2, 0xffd43b, 0x4dd4ac]; // Coral Pink, Sunny Yellow, Bright Mint
+      const clickableTargets = [];
+
+      LANE_X.forEach((lx, idx) => {
+        const laneMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.22, 160),
+          new THREE.MeshLambertMaterial({ color: laneColors[idx] })
+        );
+        laneMesh.rotation.x = -Math.PI / 2;
+        laneMesh.position.set(lx, 0.02, -45);
+        laneMesh.userData = { laneIndex: idx, kind: 'lane' };
+        scene.add(laneMesh);
+        clickableTargets.push(laneMesh);
+      });
+
+      // Animated dashed lane dividers
+      const dashGeo = new THREE.PlaneGeometry(0.18, 2.5);
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const dashes = [];
+      const DASH_COUNT = 22;
+      const DASH_SPACING = 6.5;
+
+      [-1.7, 1.7].forEach(dx => {
+        for (let i = 0; i < DASH_COUNT; i++) {
+          const dash = new THREE.Mesh(dashGeo, dashMat);
+          dash.rotation.x = -Math.PI / 2;
+          dash.position.set(dx, 0.035, 16 - i * DASH_SPACING);
+          scene.add(dash);
+          dashes.push(dash);
+        }
+      });
+
+      // Colorful racing curbs along left and right edges
+      const curbGeo = new THREE.BoxGeometry(0.55, 0.22, 3.2);
+      const curbMats = [
+        new THREE.MeshLambertMaterial({ color: 0xff595e }),
+        new THREE.MeshLambertMaterial({ color: 0xffffff }),
+        new THREE.MeshLambertMaterial({ color: 0x339af0 }),
+        new THREE.MeshLambertMaterial({ color: 0xffca3a })
+      ];
+      const curbs = [];
+      const CURB_COUNT = 34;
+      const CURB_SPACING = 3.5;
+
+      [-5.95, 5.95].forEach(cx => {
+        for (let i = 0; i < CURB_COUNT; i++) {
+          const curb = new THREE.Mesh(curbGeo, curbMats[i % curbMats.length]);
+          curb.position.set(cx, 0.11, 16 - i * CURB_SPACING);
+          scene.add(curb);
+          curbs.push(curb);
+        }
+      });
+
+      // Bright cheerful sun in the blue sky
+      const sunGroup = new THREE.Group();
+      const sunCore = new THREE.Mesh(
+        new THREE.SphereGeometry(4.2, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xffe066 })
+      );
+      const sunHalo = new THREE.Mesh(
+        new THREE.SphereGeometry(5.5, 20, 20),
+        new THREE.MeshBasicMaterial({ color: 0xfff3bf, transparent: true, opacity: 0.42 })
+      );
+      sunGroup.add(sunCore, sunHalo);
+      sunGroup.position.set(22, 24, -75);
+      scene.add(sunGroup);
+
+      // Fluffy 3D Clouds
+      const clouds = [];
+      const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const cloudSphereGeo = new THREE.SphereGeometry(1, 12, 12);
+
+      for (let i = 0; i < 10; i++) {
+        const cGroup = new THREE.Group();
+        const puffs = [
+          { x: 0, y: 0, z: 0, s: 2.2 },
+          { x: -1.8, y: -0.35, z: 0.2, s: 1.6 },
+          { x: 1.9, y: -0.3, z: -0.1, s: 1.75 },
+          { x: 0.5, y: 0.65, z: 0.2, s: 1.5 }
+        ];
+        puffs.forEach(p => {
+          const m = new THREE.Mesh(cloudSphereGeo, cloudMat);
+          m.scale.set(p.s * 1.25, p.s * 0.85, p.s);
+          m.position.set(p.x, p.y, p.z);
+          cGroup.add(m);
+        });
+        cGroup.position.set(
+          (Math.random() - 0.5) * 90,
+          13 + Math.random() * 11,
+          -20 - Math.random() * 75
+        );
+        cGroup.userData.drift = 0.5 + Math.random() * 0.7;
+        scene.add(cGroup);
+        clouds.push(cGroup);
+      }
+
+      // Cute low-poly trees, colorful flowers & bushes along the roadside (pooled)
+      const props = [];
+      const trunkGeo = new THREE.CylinderGeometry(0.28, 0.36, 1.5, 8);
+      const trunkMat = new THREE.MeshLambertMaterial({ color: 0x9c6644 });
+      const crownRoundGeo = new THREE.SphereGeometry(1.35, 10, 10);
+      const crownConeGeo = new THREE.ConeGeometry(1.35, 2.7, 8);
+      const treeColors = [0x37b24d, 0x40c057, 0x2f9e44, 0x74b816];
+      const flowerColors = [0xff6b6b, 0xffd43b, 0xcc5de8, 0xff922b, 0x339af0];
+
+      function createRoadsideProp(i) {
+        const g = new THREE.Group();
+        const isLeft = i % 2 === 0;
+        const distFromTrack = 8.4 + (i % 5) * 2.6 + Math.random() * 1.8;
+        g.position.x = isLeft ? -distFromTrack : distFromTrack;
+        g.position.z = 14 - Math.floor(i / 2) * 8.5 - Math.random() * 2.5;
+
+        // Soft shadow disc
+        const shadow = new THREE.Mesh(
+          new THREE.CircleGeometry(1.2, 12),
+          new THREE.MeshBasicMaterial({ color: 0x2b8a3e, transparent: true, opacity: 0.28 })
+        );
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.01;
+        g.add(shadow);
+
+        const style = i % 3;
+        if (style === 0) {
+          // Round leafy tree
+          const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+          trunk.position.y = 0.75;
+          const crown = new THREE.Mesh(
+            crownRoundGeo,
+            new THREE.MeshLambertMaterial({ color: treeColors[i % treeColors.length] })
+          );
+          crown.position.y = 2.35;
+          g.add(trunk, crown);
+        } else if (style === 1) {
+          // Pine tree
+          const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+          trunk.position.y = 0.65;
+          const cone = new THREE.Mesh(
+            crownConeGeo,
+            new THREE.MeshLambertMaterial({ color: 0x2b8a3e })
+          );
+          cone.position.y = 2.45;
+          g.add(trunk, cone);
+        } else {
+          // Giant colorful toy flower / lollipop bush
+          const stem = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.12, 0.14, 1.3, 8),
+            new THREE.MeshLambertMaterial({ color: 0x2f9e44 })
+          );
+          stem.position.y = 0.65;
+          const blossom = new THREE.Mesh(
+            new THREE.SphereGeometry(0.85, 12, 12),
+            new THREE.MeshLambertMaterial({ color: flowerColors[i % flowerColors.length] })
+          );
+          blossom.position.y = 1.65;
+          blossom.scale.set(1, 0.85, 1);
+          g.add(stem, blossom);
+        }
+        scene.add(g);
+        return g;
+      }
+
+      for (let i = 0; i < 28; i++) {
+        props.push(createRoadsideProp(i));
+      }
+
+      /* =========================================================
+         5. CUTE 3D TOY CAR (Positioned at Bottom of Camera)
+         ========================================================= */
+      const carRoot = new THREE.Group();
+      carRoot.position.set(LANE_X[1], 0, CAR_Z);
+      scene.add(carRoot);
+
+      // Soft ground shadow under car
+      const carShadow = new THREE.Mesh(
+        new THREE.CircleGeometry(1.45, 20),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.24 })
+      );
+      carShadow.rotation.x = -Math.PI / 2;
+      carShadow.scale.set(1.0, 1.32, 1);
+      carShadow.position.y = 0.05;
+      carRoot.add(carShadow);
+
+      const carBodyGroup = new THREE.Group();
+      carRoot.add(carBodyGroup);
+
+      const carPaintMat = new THREE.MeshLambertMaterial({ color: 0xff4757 });
+      const carAccentMat = new THREE.MeshLambertMaterial({ color: 0xffd43b });
+      const windowMat = new THREE.MeshLambertMaterial({ color: 0x99e9f2 });
+      const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+      const darkMat = new THREE.MeshLambertMaterial({ color: 0x2b2d42 });
+
+      // Main lower body
+      const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.72, 3.0), carPaintMat);
+      lowerBody.position.set(0, 0.68, 0);
+      carBodyGroup.add(lowerBody);
+
+      // Rounded hood bump & roof cabin
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.72, 1.65), carPaintMat);
+      cabin.position.set(0, 1.32, 0.12);
+      carBodyGroup.add(cabin);
+
+      // White cute racing stripe on top
+      const roofStripe = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 1.66), whiteMat);
+      roofStripe.position.set(0, 1.69, 0.12);
+      carBodyGroup.add(roofStripe);
+
+      // Front & rear windshields + side windows
+      const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.46, 0.08), windowMat);
+      rearGlass.position.set(0, 1.34, 0.96);
+      carBodyGroup.add(rearGlass);
+
+      const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.46, 0.08), windowMat);
+      frontGlass.position.set(0, 1.34, -0.72);
+      carBodyGroup.add(frontGlass);
+
+      const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.42, 1.2), windowMat);
+      sideGlass.position.set(0, 1.34, 0.12);
+      carBodyGroup.add(sideGlass);
+
+      // Cute rounded yellow bumpers (front & back)
+      const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.28, 0.3), carAccentMat);
+      rearBumper.position.set(0, 0.44, 1.52);
+      carBodyGroup.add(rearBumper);
+
+      const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(2.02, 0.28, 0.3), carAccentMat);
+      frontBumper.position.set(0, 0.44, -1.52);
+      carBodyGroup.add(frontBumper);
+
+      // Cute rear spoiler
+      const spoilerBar = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.14, 0.36), carAccentMat);
+      spoilerBar.position.set(0, 1.52, 1.22);
+      carBodyGroup.add(spoilerBar);
+      [-0.6, 0.6].forEach(sx => {
+        const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.16), whiteMat);
+        strut.position.set(sx, 1.26, 1.2);
+        carBodyGroup.add(strut);
+      });
+
+      // Glowing taillights & cute ABC license plate on back
+      const tailLightMat = new THREE.MeshBasicMaterial({ color: 0xffec99 });
+      [-0.68, 0.68].forEach(tx => {
+        const light = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 12), tailLightMat);
+        light.scale.set(1.1, 0.85, 0.6);
+        light.position.set(tx, 0.78, 1.51);
+        carBodyGroup.add(light);
+      });
+
+      // Cute "ABC" plate texture
+      const plateCanvas = document.createElement('canvas');
+      plateCanvas.width = 160;
+      plateCanvas.height = 80;
+      const pCtx = plateCanvas.getContext('2d');
+      pCtx.fillStyle = '#ffffff';
+      pCtx.fillRect(0, 0, 160, 80);
+      pCtx.strokeStyle = '#339af0';
+      pCtx.lineWidth = 10;
+      pCtx.strokeRect(5, 5, 150, 70);
+      pCtx.fillStyle = '#1c7ed6';
+      pCtx.font = '900 46px sans-serif';
+      pCtx.textAlign = 'center';
+      pCtx.textBaseline = 'middle';
+      pCtx.fillText('ABC', 80, 44);
+      const plateTex = new THREE.CanvasTexture(plateCanvas);
+      const plateMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.76, 0.36),
+        new THREE.MeshBasicMaterial({ map: plateTex })
+      );
+      plateMesh.position.set(0, 0.74, 1.52);
+      carBodyGroup.add(plateMesh);
+
+      // Twin exhaust pipes
+      const exhaustMat = new THREE.MeshLambertMaterial({ color: 0xced4da });
+      [-0.45, 0.45].forEach(ex => {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.32, 10), exhaustMat);
+        pipe.rotation.x = Math.PI / 2;
+        pipe.position.set(ex, 0.36, 1.66);
+        carBodyGroup.add(pipe);
+      });
+
+      // Cute bobbing antenna with golden ball on roof
+      const antennaPivot = new THREE.Group();
+      antennaPivot.position.set(0.42, 1.68, 0.55);
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.65, 6), whiteMat);
+      rod.position.y = 0.32;
+      const topper = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), carAccentMat);
+      topper.position.y = 0.68;
+      antennaPivot.add(rod, topper);
+      carBodyGroup.add(antennaPivot);
+
+      // 4 Chunky spinning wheels
+      const wheels = [];
+      const wheelGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.34, 16);
+      wheelGeo.rotateZ(Math.PI / 2);
+      const hubGeo = new THREE.CylinderGeometry(0.24, 0.24, 0.36, 12);
+      hubGeo.rotateZ(Math.PI / 2);
+      const spokeGeo = new THREE.BoxGeometry(0.38, 0.36, 0.08);
+
+      [
+        [-1.02, 0.44, -0.92],
+        [1.02, 0.44, -0.92],
+        [-1.02, 0.44, 0.92],
+        [1.02, 0.44, 0.92]
+      ].forEach(([wx, wy, wz]) => {
+        const wGroup = new THREE.Group();
+        wGroup.position.set(wx, wy, wz);
+        const tire = new THREE.Mesh(wheelGeo, darkMat);
+        const hub = new THREE.Mesh(hubGeo, carAccentMat);
+        const spoke = new THREE.Mesh(spokeGeo, whiteMat);
+        wGroup.add(tire, hub, spoke);
+        carBodyGroup.add(wGroup);
+        wheels.push(wGroup);
+      });
+
+      /* =========================================================
+         6. LETTER PORTALS (3 Large Gates Sliding Down the Track)
+         ========================================================= */
+      const letterTextureCache = {};
+
+      function getLetterTexture(letter, accentHex, dimmed = false) {
+        const key = `${letter}_${accentHex}_${dimmed ? 'd' : 'n'}`;
+        if (letterTextureCache[key]) return letterTextureCache[key];
+
+        const c = document.createElement('canvas');
+        c.width = 256;
+        c.height = 256;
+        const ctx = c.getContext('2d');
+
+        // Rounded vibrant signboard
+        const r = 42;
+        ctx.clearRect(0, 0, 256, 256);
+
+        // Outer shadow glow
+        ctx.fillStyle = dimmed ? '#ced4da' : accentHex;
+        roundRect(ctx, 8, 8, 240, 240, r);
+        ctx.fill();
+
+        // Crisp white inner card for maximum legibility for 5-6 yr olds
+        ctx.fillStyle = dimmed ? '#f1f3f5' : '#ffffff';
+        roundRect(ctx, 24, 24, 208, 208, 30);
+        ctx.fill();
+
+        // Giant crisp uppercase letter
+        ctx.font = '900 162px "Fredoka", "Nunito", "Comic Sans MS", "Arial Rounded MT Bold", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Subtle colored drop shadow
+        ctx.fillStyle = dimmed ? 'rgba(134,142,150,0.22)' : 'rgba(28, 126, 214, 0.18)';
+        ctx.fillText(letter, 132, 144);
+
+        // Main letter fill
+        ctx.fillStyle = dimmed ? '#adb5bd' : '#1b3a6b';
+        ctx.fillText(letter, 128, 138);
+
+        // Crisp outline for readability
+        ctx.lineWidth = 4;
+        ctx.strokeStyle = dimmed ? '#adb5bd' : accentHex;
+        ctx.strokeText(letter, 128, 138);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        letterTextureCache[key] = tex;
+        return tex;
+      }
+
+      function roundRect(ctx, x, y, w, h, radius) {
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.lineTo(x + w - radius, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+        ctx.lineTo(x + w, y + h - radius);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+        ctx.lineTo(x + radius, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+        ctx.lineTo(x, y + radius);
+        ctx.quadraticCurveTo(x, y, x + radius, y);
+        ctx.closePath();
+      }
+
+      const GATE_START_Z = -48;
+      const GATE_HIT_Z = CAR_Z - 1.45; // Gentle contact line right in front of car
+      const GATE_COLORS = [
+        { hex: '#ff595e', num: 0xff595e },
+        { hex: '#ff922b', num: 0xff922b },
+        { hex: '#20c997', num: 0x20c997 }
+      ];
+
+      const gateRowGroup = new THREE.Group();
+      scene.add(gateRowGroup);
+
+      const portals = [];
+      const pillarGeo = new THREE.CylinderGeometry(0.24, 0.28, 3.6, 12);
+      const capGeo = new THREE.SphereGeometry(0.32, 12, 12);
+      const topBarGeo = new THREE.BoxGeometry(3.05, 0.44, 0.46);
+      const signGeo = new THREE.PlaneGeometry(2.3, 2.3);
+      const curtainGeo = new THREE.PlaneGeometry(2.55, 3.3);
+      const hitboxGeo = new THREE.BoxGeometry(3.25, 4.4, 1.8);
+      const hitboxMat = new THREE.MeshBasicMaterial({ visible: false });
+
+      for (let i = 0; i < 3; i++) {
+        const pGroup = new THREE.Group();
+        pGroup.position.set(LANE_X[i], 0, 0);
+
+        const pColor = GATE_COLORS[i];
+        const frameMat = new THREE.MeshLambertMaterial({ color: pColor.num });
+
+        const leftPillar = new THREE.Mesh(pillarGeo, frameMat);
+        leftPillar.position.set(-1.38, 1.8, 0);
+        const rightPillar = new THREE.Mesh(pillarGeo, frameMat);
+        rightPillar.position.set(1.38, 1.8, 0);
+
+        const leftCap = new THREE.Mesh(capGeo, whiteMat);
+        leftCap.position.set(-1.38, 3.68, 0);
+        const rightCap = new THREE.Mesh(capGeo, whiteMat);
+        rightCap.position.set(1.38, 3.68, 0);
+
+        const topBar = new THREE.Mesh(topBarGeo, frameMat);
+        topBar.position.set(0, 3.65, 0);
+
+        // Translucent shimmering portal curtain
+        const curtainMat = new THREE.MeshBasicMaterial({
+          color: pColor.num,
+          transparent: true,
+          opacity: 0.16,
+          side: THREE.DoubleSide
+        });
+        const curtain = new THREE.Mesh(curtainGeo, curtainMat);
+        curtain.position.set(0, 1.72, -0.05);
+
+        // Giant Letter Signboard
+        const signMat = new THREE.MeshBasicMaterial({
+          map: getLetterTexture('A', pColor.hex),
+          transparent: true
+        });
+        const signMesh = new THREE.Mesh(signGeo, signMat);
+        signMesh.position.set(0, 2.08, 0.12);
+
+        // Golden hint ring (appears gently if child bumps twice so they always feel supported)
+        const hintRingMat = new THREE.MeshBasicMaterial({
+          color: 0xffe066,
+          transparent: true,
+          opacity: 0
+        });
+        const hintRing = new THREE.Mesh(new THREE.RingGeometry(1.32, 1.56, 28), hintRingMat);
+        hintRing.position.set(0, 2.08, 0.08);
+
+        // Invisible generous hitbox for touchpad clicking
+        const hitbox = new THREE.Mesh(hitboxGeo, hitboxMat);
+        hitbox.position.set(0, 2.1, 0.1);
+        hitbox.userData = { laneIndex: i, kind: 'portal' };
+        clickableTargets.push(hitbox);
+
+        pGroup.add(leftPillar, rightPillar, leftCap, rightCap, topBar, curtain, hintRing, signMesh, hitbox);
+        gateRowGroup.add(pGroup);
+
+        portals.push({
+          laneIndex: i,
+          group: pGroup,
+          frameMat,
+          curtainMat,
+          signMesh,
+          signMat,
+          hintRing,
+          hintRingMat,
+          colorHex: pColor.hex,
+          colorNum: pColor.num,
+          letter: 'A',
+          isCorrect: false,
+          bumped: false,
+          shakeTimer: 0,
+          popOffset: 0
+        });
+      }
+
+      /* =========================================================
+         7. RAINBOW PARTICLE SYSTEM (Pooled for 60 FPS on Chromebook)
+         ========================================================= */
+      const RAINBOW_HEX = [
+        0xff3838, // Red
+        0xff9f1a, // Orange
+        0xffe066, // Yellow
+        0x32ff7e, // Green
+        0x18dcff, // Cyan/Blue
+        0x7d5fff, // Indigo/Purple
+        0xff6b9d  // Pink
+      ];
+
+      const PARTICLE_POOL_SIZE = 120;
+      const particles = [];
+      const pGeos = [
+        new THREE.SphereGeometry(0.18, 6, 6),
+        new THREE.OctahedronGeometry(0.22, 0)
+      ];
+      const pMats = RAINBOW_HEX.map(c => new THREE.MeshBasicMaterial({ color: c }));
+
+      for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+        const mesh = new THREE.Mesh(pGeos[i % pGeos.length], pMats[i % pMats.length]);
+        mesh.visible = false;
+        scene.add(mesh);
+        particles.push({
+          mesh,
+          active: false,
+          life: 0,
+          maxLife: 1,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          gravity: 8,
+          spin: 4
+        });
+      }
+
+      let particleCursor = 0;
+
+      function spawnParticle(x, y, z, vx, vy, vz, maxLife = 1.0, scale = 1.0, gravity = 7.5) {
+        const p = particles[particleCursor];
+        particleCursor = (particleCursor + 1) % PARTICLE_POOL_SIZE;
+        p.active = true;
+        p.life = 0;
+        p.maxLife = maxLife;
+        p.vx = vx;
+        p.vy = vy;
+        p.vz = vz;
+        p.gravity = gravity;
+        p.spin = (Math.random() - 0.5) * 10;
+        p.mesh.position.set(x, y, z);
+        p.mesh.scale.setScalar(scale);
+        p.mesh.visible = true;
+      }
+
+      function spawnPortalRainbowBurst(x, y, z) {
+        for (let i = 0; i < 48; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2.5 + Math.random() * 6.5;
+          spawnParticle(
+            x + (Math.random() - 0.5) * 1.4,
+            y + (Math.random() - 0.5) * 1.2,
+            z + (Math.random() - 0.5) * 0.6,
+            Math.cos(angle) * speed,
+            3.2 + Math.random() * 6.2,
+            (Math.random() - 0.5) * 5.0,
+            0.85 + Math.random() * 0.55,
+            0.9 + Math.random() * 0.9,
+            8.5
+          );
+        }
+      }
+
+      function spawnCarRainbowTrail() {
+        const cx = carRoot.position.x;
+        const cz = carRoot.position.z + 1.65;
+        for (let k = 0; k < 2; k++) {
+          const side = k === 0 ? -0.42 : 0.42;
+          spawnParticle(
+            cx + side + (Math.random() - 0.5) * 0.25,
+            0.42 + Math.random() * 0.28,
+            cz,
+            (Math.random() - 0.5) * 1.6,
+            0.7 + Math.random() * 1.5,
+            4.5 + Math.random() * 3.5,
+            0.55 + Math.random() * 0.25,
+            0.85 + Math.random() * 0.5,
+            1.8
+          );
+        }
+      }
+
+      /* =========================================================
+         8. GAME STATE & PEDAGOGICAL MECHANICS (NO GAME OVER!)
+         ========================================================= */
+      const STATE = {
+        MENU: 'menu',
+        PLAYING: 'playing',
+        WAITING_FOR_CORRECT: 'waiting', // Gentle bump! Waits for child to steer to right portal
+        CELEBRATING_GATE: 'celebrating', // Rainbow boost through correct portal!
+        VICTORY: 'victory'
+      };
+
+      let gameState = STATE.MENU;
+      let mode = 'initial'; // 'initial' (A-J) or 'full' (A-Z)
+      let activeAlphabet = INITIAL_ALPHABET;
+      let currentIndex = 0;
+
+      // Speeds (extra slow & friendly for 5-6 year olds)
+      let fastMode = false;
+      function getGateSpeed() {
+        return fastMode ? 8.2 : 5.4; // ~9.5 seconds of travel time in slow mode!
+      }
+
+      let currentLane = 1; // 0 = left, 1 = center, 2 = right
+      let hoveredLane = -1;
+      let correctLane = 1;
+      let bumpsOnCurrentGate = 0;
+
+      let gateZ = GATE_START_Z;
+      let boostTimer = 0;
+      let bumpRecoil = 0;
+      let bumpRecoilVel = 0;
+      let carBounce = 0;
+      let trailAccum = 0;
+      let feedbackTimer = null;
+      let victoryConfettiTimer = 0;
+
+      /* =========================================================
+         9. UI DOM REFERENCES & UPDATERS
+         ========================================================= */
+      const elStars = document.getElementById('stars-counter');
+      const elStrip = document.getElementById('alphabet-strip');
+      const elTargetLetter = document.getElementById('target-letter');
+      const elTargetCard = document.getElementById('target-card');
+      const elFeedback = document.getElementById('feedback-banner');
+      const elStartOverlay = document.getElementById('start-overlay');
+      const elVictoryOverlay = document.getElementById('victory-overlay');
+      const elVictoryLetters = document.getElementById('victory-letters');
+      const elVictorySubtitle = document.getElementById('victory-subtitle');
+      const elContinueZ = document.getElementById('btn-continue-z');
+      const elBtnLeft = document.getElementById('btn-left');
+      const elBtnRight = document.getElementById('btn-right');
+      const elBtnSound = document.getElementById('btn-sound');
+      const elSoundIcon = document.getElementById('sound-icon');
+      const elBtnSpeed = document.getElementById('btn-speed');
+      const elSpeedIcon = document.getElementById('speed-icon');
+      const elSpeedText = document.getElementById('speed-text');
+      const elBtnFullscreen = document.getElementById('btn-fullscreen');
+      const elFsText = document.getElementById('fs-text');
+
+      function showFeedback(text, type = 'success', duration = 1800) {
+        elFeedback.textContent = text;
+        elFeedback.className = `show ${type}`;
+        if (feedbackTimer) clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => {
+          elFeedback.classList.remove('show');
+        }, duration);
+      }
+
+      function updateHud() {
+        const total = activeAlphabet.length;
+        const doneCount = Math.min(currentIndex, total);
+        elStars.textContent = `⭐ ${doneCount} / ${total}`;
+
+        const targetLetter = activeAlphabet[Math.min(currentIndex, total - 1)];
+        elTargetLetter.textContent = targetLetter;
+
+        // Show a clean sliding window of 5 letters around currentIndex
+        const windowSize = 5;
+        let start = Math.max(0, currentIndex - 1);
+        if (start + windowSize > total) {
+          start = Math.max(0, total - windowSize);
+        }
+        const end = Math.min(total, start + windowSize);
+
+        elStrip.innerHTML = '';
+        for (let i = start; i < end; i++) {
+          const pill = document.createElement('div');
+          pill.className = 'alpha-pill ' + (i < currentIndex ? 'done' : i === currentIndex ? 'current' : 'next');
+          pill.textContent = activeAlphabet[i];
+          elStrip.appendChild(pill);
+        }
+      }
+
+      /* =========================================================
+         10. GATE GENERATION & COLLISION / PASS LOGIC
+         ========================================================= */
+      function pickDistractors(targetLetter) {
+        // Choose two clear, distinct distractor letters
+        const pool = FULL_ALPHABET.filter(l => l !== targetLetter);
+        const picked = [];
+        while (picked.length < 2) {
+          const candidate = pool[Math.floor(Math.random() * pool.length)];
+          if (!picked.includes(candidate)) picked.push(candidate);
+        }
+        return picked;
+      }
+
+      function spawnGateRow(announce = true) {
+        const targetLetter = activeAlphabet[currentIndex];
+        const distractors = pickDistractors(targetLetter);
+
+        // Pick a random lane for the correct letter (try to vary from previous when possible)
+        const possibleLanes = [0, 1, 2];
+        let nextCorrect = possibleLanes[Math.floor(Math.random() * 3)];
+        if (currentIndex > 0 && nextCorrect === correctLane && Math.random() < 0.7) {
+          const others = possibleLanes.filter(l => l !== correctLane);
+          nextCorrect = others[Math.floor(Math.random() * others.length)];
+        }
+        correctLane = nextCorrect;
+        bumpsOnCurrentGate = 0;
+
+        let dIdx = 0;
+        portals.forEach((p, idx) => {
+          const isRight = idx === correctLane;
+          const letter = isRight ? targetLetter : distractors[dIdx++];
+          p.letter = letter;
+          p.isCorrect = isRight;
+          p.bumped = false;
+          p.shakeTimer = 0;
+          p.popOffset = 0;
+          p.group.position.set(LANE_X[idx], 0, 0);
+          p.group.scale.set(1, 1, 1);
+          p.signMesh.position.y = 2.08;
+          p.signMesh.scale.set(1, 1, 1);
+          p.signMat.map = getLetterTexture(letter, p.colorHex, false);
+          p.signMat.opacity = 1;
+          p.signMat.needsUpdate = true;
+          p.curtainMat.opacity = 0.16;
+          p.hintRingMat.opacity = 0;
+        });
+
+        gateZ = GATE_START_Z;
+        gateRowGroup.position.z = gateZ;
+        gateRowGroup.visible = true;
+        gameState = STATE.PLAYING;
+        updateHud();
+
+        if (announce) {
+          setTimeout(() => {
+            if (gameState === STATE.PLAYING || gameState === STATE.WAITING_FOR_CORRECT) {
+              speakTargetLetter(targetLetter, currentIndex === 0);
+            }
+          }, 420);
+        }
+      }
+
+      function handleCorrectPass() {
+        const portal = portals[correctLane];
+        const letter = portal.letter;
+        const spokenLetter = LETTER_SPEECH_PT[letter] || letter;
+        const praise = PRAISES[currentIndex % PRAISES.length];
+
+        gameState = STATE.CELEBRATING_GATE;
+        boostTimer = 1.55;
+        carBounce = 1.0;
+
+        // Visual burst of rainbow particles!
+        spawnPortalRainbowBurst(LANE_X[correctLane], 2.0, gateZ);
+
+        // Happy sound + Brazilian Portuguese voice
+        playHappySound();
+        speakPt(`Letra ${spokenLetter}! ${praise}`, { pitch: 1.18, rate: 0.96 });
+        showFeedback(`🌈 ${praise} Letra ${letter}! ⭐`, 'success', 1750);
+
+        currentIndex++;
+        updateHud();
+      }
+
+      function handleGentleBump(laneIdx) {
+        const wrongPortal = portals[laneIdx];
+        const targetLetter = activeAlphabet[currentIndex];
+        const wrongSpoken = LETTER_SPEECH_PT[wrongPortal.letter] || wrongPortal.letter;
+        const targetSpoken = LETTER_SPEECH_PT[targetLetter] || targetLetter;
+
+        gameState = STATE.WAITING_FOR_CORRECT;
+        gateZ = GATE_HIT_Z;
+        gateRowGroup.position.z = gateZ;
+
+        // Gentle cute elastic bump backwards — no Game Over!
+        bumpRecoil = 0.55;
+        bumpRecoilVel = 1.4;
+        wrongPortal.shakeTimer = 0.45;
+        wrongPortal.bumped = true;
+        wrongPortal.signMat.map = getLetterTexture(wrongPortal.letter, wrongPortal.colorHex, true);
+        wrongPortal.signMat.needsUpdate = true;
+        wrongPortal.curtainMat.opacity = 0.05;
+
+        bumpsOnCurrentGate++;
+        playGentleBoing();
+        speakPt(`Ops! Essa é a letra ${wrongSpoken}. Procure a letra ${targetSpoken}!`, { rate: 0.9 });
+        showFeedback(`💛 Essa é o ${wrongPortal.letter}! Procure a letra ${targetLetter}!`, 'gentle', 2600);
+      }
+
+      function triggerVictory() {
+        gameState = STATE.VICTORY;
+        gateRowGroup.visible = false;
+        playVictoryFanfare();
+
+        const isInitial = mode === 'initial';
+        elVictorySubtitle.textContent = isInitial
+          ? 'Você completou de A até J na ordem certinha!'
+          : 'Uau! Você completou todo o alfabeto de A até Z!';
+
+        elContinueZ.style.display = isInitial ? 'inline-block' : 'none';
+
+        elVictoryLetters.innerHTML = '';
+        activeAlphabet.forEach(l => {
+          const chip = document.createElement('div');
+          chip.className = 'victory-chip';
+          chip.textContent = l;
+          elVictoryLetters.appendChild(chip);
+        });
+
+        elVictoryOverlay.classList.remove('hidden');
+        speakPt(
+          isInitial
+            ? 'Parabéns! Você completou as letras de Á até Jóta! Muito bem!'
+            : 'Parabéns, campeão! Você completou todo o alfabeto de Á até Zê!',
+          { pitch: 1.15, rate: 0.92 }
+        );
+      }
+
+      /* =========================================================
+         11. LANE CONTROLS (KEYBOARD ARROWS + TOUCHPAD CLICK)
+         ========================================================= */
+      function setLane(newLane) {
+        const clamped = Math.max(0, Math.min(2, newLane));
+        if (clamped !== currentLane) {
+          currentLane = clamped;
+          playMoveSound();
+        }
+        // If waiting after a gentle bump and child moves into another wrong gate or right gate:
+        if (gameState === STATE.WAITING_FOR_CORRECT) {
+          if (currentLane === correctLane) {
+            // Yay! Child moved to the correct portal -> pass right through!
+            handleCorrectPass();
+          }
+        }
+      }
+
+      function flashButton(btn) {
+        btn.classList.add('pressed');
+        setTimeout(() => btn.classList.remove('pressed'), 160);
+      }
+
+      // Keyboard controls (Chromebook ArrowLeft / ArrowRight + A/D + Space + F)
+      window.addEventListener('keydown', e => {
+        if (e.key === 'f' || e.key === 'F') {
+          toggleFullscreen();
+          return;
+        }
+        if (gameState === STATE.MENU) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            startGame(mode);
+          }
+          return;
+        }
+        if (gameState === STATE.VICTORY) return;
+
+        if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+          e.preventDefault();
+          flashButton(elBtnLeft);
+          setLane(currentLane - 1);
+        } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+          e.preventDefault();
+          flashButton(elBtnRight);
+          setLane(currentLane + 1);
+        } else if (e.key === ' ' || e.key === 'Enter') {
+          e.preventDefault();
+          const letter = activeAlphabet[Math.min(currentIndex, activeAlphabet.length - 1)];
+          speakTargetLetter(letter, false);
+        }
+      });
+
+      // On-screen big arrow buttons
+      elBtnLeft.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING || gameState === STATE.WAITING_FOR_CORRECT) {
+          setLane(currentLane - 1);
+        }
+      });
+      elBtnRight.addEventListener('pointerdown', e => {
+        e.preventDefault();
+        if (gameState === STATE.PLAYING || gameState === STATE.WAITING_FOR_CORRECT) {
+          setLane(currentLane + 1);
+        }
+      });
+
+      // Raycaster: click directly on any 3D portal (or its lane) with Chromebook touchpad!
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+
+      function pickLaneFromPointer(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        const hits = raycaster.intersectObjects(clickableTargets, false);
+        if (hits.length > 0) {
+          return hits[0].object.userData.laneIndex;
+        }
+        return -1;
+      }
+
+      canvas.addEventListener('pointermove', e => {
+        if (gameState !== STATE.PLAYING && gameState !== STATE.WAITING_FOR_CORRECT) {
+          hoveredLane = -1;
+          canvas.style.cursor = 'default';
+          return;
+        }
+        const lane = pickLaneFromPointer(e.clientX, e.clientY);
+        hoveredLane = lane;
+        canvas.style.cursor = lane !== -1 ? 'pointer' : 'default';
+      });
+
+      canvas.addEventListener('pointerdown', e => {
+        if (gameState !== STATE.PLAYING && gameState !== STATE.WAITING_FOR_CORRECT) return;
+        const lane = pickLaneFromPointer(e.clientX, e.clientY);
+        if (lane !== -1) {
+          if (lane < currentLane) flashButton(elBtnLeft);
+          else if (lane > currentLane) flashButton(elBtnRight);
+          setLane(lane);
+
+          // If waiting and clicked directly on a wrong portal again, gently remind
+          if (gameState === STATE.WAITING_FOR_CORRECT && lane !== correctLane) {
+            handleGentleBump(lane);
+          }
+        }
+      });
+
+      /* =========================================================
+         12. MENU, SETTINGS & FULLSCREEN BUTTONS
+         ========================================================= */
+      document.querySelectorAll('.mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          mode = btn.dataset.mode;
+        });
+      });
+
+      document.querySelectorAll('.color-dot').forEach(dot => {
+        dot.addEventListener('click', () => {
+          document.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+          dot.classList.add('active');
+          carPaintMat.color.set(dot.dataset.color);
+          playMoveSound();
+        });
+      });
+
+      function startGame(selectedMode, startAtIndex = 0) {
+        ensureAudio();
+        mode = selectedMode;
+        activeAlphabet = mode === 'initial' ? INITIAL_ALPHABET : FULL_ALPHABET;
+        currentIndex = startAtIndex;
+        currentLane = 1;
+        carRoot.position.x = LANE_X[1];
+        boostTimer = 0;
+        bumpRecoil = 0;
+
+        elStartOverlay.classList.add('hidden');
+        elVictoryOverlay.classList.add('hidden');
+        spawnGateRow(true);
+      }
+
+      document.getElementById('btn-start').addEventListener('click', () => {
+        startGame(mode, 0);
+      });
+
+      document.getElementById('btn-play-again').addEventListener('click', () => {
+        startGame(mode, 0);
+      });
+
+      elContinueZ.addEventListener('click', () => {
+        startGame('full', 10); // Continue right from K -> Z!
+      });
+
+      elTargetCard.addEventListener('click', () => {
+        ensureAudio();
+        const letter = activeAlphabet[Math.min(currentIndex, activeAlphabet.length - 1)];
+        speakTargetLetter(letter, false);
+      });
+
+      elBtnSound.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        elSoundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+        elBtnSound.classList.toggle('muted', !soundEnabled);
+        if (!soundEnabled && 'speechSynthesis' in window) {
+          window.speechSynthesis.cancel();
+        } else if (soundEnabled) {
+          ensureAudio();
+          playMoveSound();
+        }
+      });
+
+      elBtnSpeed.addEventListener('click', () => {
+        fastMode = !fastMode;
+        elSpeedIcon.textContent = fastMode ? '🐇' : '🐢';
+        elSpeedText.textContent = fastMode ? 'Normal' : 'Devagar';
+        playMoveSound();
+      });
+
+      function toggleFullscreen() {
+        const doc = document;
+        const el = document.documentElement;
+        if (!doc.fullscreenElement && !doc.webkitFullscreenElement) {
+          const req = el.requestFullscreen || el.webkitRequestFullscreen;
+          if (req) req.call(el).catch?.(() => {});
+        } else {
+          const exit = doc.exitFullscreen || doc.webkitExitFullscreen;
+          if (exit) exit.call(doc).catch?.(() => {});
+        }
+      }
+
+      elBtnFullscreen.addEventListener('click', toggleFullscreen);
+
+      function updateFullscreenLabel() {
+        const isFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        elFsText.textContent = isFs ? 'Sair' : 'Tela Cheia';
+      }
+      document.addEventListener('fullscreenchange', updateFullscreenLabel);
+      document.addEventListener('webkitfullscreenchange', updateFullscreenLabel);
+
+      // Resize handler
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      /* =========================================================
+         13. MAIN ANIMATION LOOP (Smooth & Battery-Friendly)
+         ========================================================= */
+      let lastTime = performance.now();
+      let elapsed = 0;
+
+      // Show a cheerful preview gate behind the start screen
+      gateRowGroup.position.z = -20;
+      portals.forEach((p, idx) => {
+        const previewLetters = ['A', 'B', 'C'];
+        p.signMat.map = getLetterTexture(previewLetters[idx], p.colorHex, false);
+        p.signMat.needsUpdate = true;
+      });
+      updateHud();
+
+      function animate(now) {
+        requestAnimationFrame(animate);
+
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+        elapsed += dt;
+
+        // World scroll speed
+        let worldSpeed = 5.0;
+        if (gameState === STATE.MENU) {
+          worldSpeed = 3.2;
+        } else if (gameState === STATE.WAITING_FOR_CORRECT) {
+          worldSpeed = 0.0; // Car & gates gently pause so child can pick the right lane!
+        } else if (gameState === STATE.CELEBRATING_GATE) {
+          worldSpeed = getGateSpeed() * 2.45; // Joyful rainbow turbo!
+        } else if (gameState === STATE.PLAYING) {
+          worldSpeed = getGateSpeed();
+        } else if (gameState === STATE.VICTORY) {
+          worldSpeed = 7.5;
+        }
+
+        // 1. Scroll road dashes, curbs & roadside scenery
+        const scrollDelta = worldSpeed * dt;
+        if (scrollDelta > 0) {
+          for (let i = 0; i < dashes.length; i++) {
+            dashes[i].position.z += scrollDelta;
+            if (dashes[i].position.z > 18) {
+              dashes[i].position.z -= DASH_COUNT * DASH_SPACING;
+            }
+          }
+          for (let i = 0; i < curbs.length; i++) {
+            curbs[i].position.z += scrollDelta;
+            if (curbs[i].position.z > 18) {
+              curbs[i].position.z -= CURB_COUNT * CURB_SPACING;
+            }
+          }
+          for (let i = 0; i < props.length; i++) {
+            props[i].position.z += scrollDelta;
+            if (props[i].position.z > 18) {
+              props[i].position.z -= 120;
+            }
+          }
+        }
+
+        // 2. Drift fluffy clouds across the blue sky
+        for (let i = 0; i < clouds.length; i++) {
+          clouds[i].position.x += clouds[i].userData.drift * dt;
+          if (clouds[i].position.x > 52) clouds[i].position.x = -52;
+        }
+        sunGroup.rotation.y += dt * 0.2;
+
+        // 3. Cute car smooth lane gliding, tilting, wheel spinning & gentle bump spring
+        const targetX = LANE_X[currentLane];
+        const dx = targetX - carRoot.position.x;
+        carRoot.position.x += dx * Math.min(1, dt * 11.5);
+
+        // Steering tilt & cute yaw
+        carBodyGroup.rotation.z = -dx * 0.085;
+        carBodyGroup.rotation.y = -dx * 0.09;
+        antennaPivot.rotation.z = dx * 0.18 + Math.sin(elapsed * 5) * 0.06;
+
+        // Gentle bump recoil spring
+        if (bumpRecoil > 0.001 || Math.abs(bumpRecoilVel) > 0.001) {
+          bumpRecoil += bumpRecoilVel * dt;
+          bumpRecoilVel -= bumpRecoil * 24 * dt;
+          bumpRecoilVel *= Math.pow(0.08, dt);
+          if (bumpRecoil < 0) {
+            bumpRecoil = 0;
+            bumpRecoilVel = 0;
+          }
+        }
+
+        // Boost forward surge & joyful bounce
+        const boostProgress = boostTimer > 0 ? Math.sin(Math.min(1, boostTimer / 1.55) * Math.PI) : 0;
+        carRoot.position.z = CAR_Z + bumpRecoil - boostProgress * 0.85;
+
+        // Engine idle bob + happy jump on correct letter
+        if (carBounce > 0) {
+          carBounce = Math.max(0, carBounce - dt * 2.2);
+        }
+        const idleBob = worldSpeed > 0.1 ? Math.sin(elapsed * 12) * 0.035 : Math.sin(elapsed * 4) * 0.02;
+        carBodyGroup.position.y = idleBob + Math.sin(carBounce * Math.PI) * 0.45;
+        carBodyGroup.rotation.x = boostProgress * 0.07 - bumpRecoil * 0.12;
+
+        // Spin car wheels proportionally to speed
+        const wheelSpin = worldSpeed * dt * 1.4;
+        for (let i = 0; i < wheels.length; i++) {
+          wheels[i].rotation.x -= wheelSpin;
+        }
+
+        // 4. Gate movement & state machine
+        if (gameState === STATE.PLAYING) {
+          gateZ += getGateSpeed() * dt;
+          gateRowGroup.position.z = gateZ;
+
+          if (gateZ >= GATE_HIT_Z) {
+            // Check if car is aligned with the right portal
+            const distToCorrect = Math.abs(carRoot.position.x - LANE_X[correctLane]);
+            if (currentLane === correctLane || distToCorrect < 1.15) {
+              currentLane = correctLane;
+              handleCorrectPass();
+            } else {
+              handleGentleBump(currentLane);
+            }
+          }
+        } else if (gameState === STATE.CELEBRATING_GATE) {
+          gateZ += worldSpeed * dt * 1.15;
+          gateRowGroup.position.z = gateZ;
+
+          // Make the passed correct letter pop joyfully upward and fade!
+          const p = portals[correctLane];
+          p.popOffset += dt * 4.5;
+          p.signMesh.position.y = 2.08 + p.popOffset;
+          p.signMat.opacity = Math.max(0, 1 - p.popOffset * 0.35);
+
+          // Rainbow boost trail behind car
+          boostTimer -= dt;
+          trailAccum += dt;
+          while (trailAccum > 0.032) {
+            trailAccum -= 0.032;
+            spawnCarRainbowTrail();
+          }
+
+          if (boostTimer <= 0 && gateZ > CAR_Z + 9) {
+            boostTimer = 0;
+            if (currentIndex >= activeAlphabet.length) {
+              triggerVictory();
+            } else {
+              spawnGateRow(true);
+            }
+          }
+        } else if (gameState === STATE.VICTORY) {
+          // Continuous rainbow party behind car!
+          victoryConfettiTimer += dt;
+          if (victoryConfettiTimer > 0.14) {
+            victoryConfettiTimer = 0;
+            spawnCarRainbowTrail();
+          }
+        }
+
+        // 5. Portal hover feedback, gentle bump shake & supportive golden glow
+        for (let i = 0; i < portals.length; i++) {
+          const p = portals[i];
+          const isHovered = hoveredLane === i && (gameState === STATE.PLAYING || gameState === STATE.WAITING_FOR_CORRECT);
+          const targetScale = isHovered ? 1.07 : 1.0;
+          p.group.scale.x += (targetScale - p.group.scale.x) * Math.min(1, dt * 12);
+          p.group.scale.y += (targetScale - p.group.scale.y) * Math.min(1, dt * 12);
+
+          if (p.shakeTimer > 0) {
+            p.shakeTimer = Math.max(0, p.shakeTimer - dt);
+            p.group.position.x = LANE_X[i] + Math.sin(p.shakeTimer * 36) * 0.18;
+          } else {
+            p.group.position.x = LANE_X[i];
+          }
+
+          // Helpful golden ring appears on the right gate if waiting after a bump
+          if (gameState === STATE.WAITING_FOR_CORRECT && p.isCorrect) {
+            const pulse = 0.55 + Math.sin(elapsed * 7) * 0.35;
+            p.hintRingMat.opacity = bumpsOnCurrentGate >= 1 ? pulse : 0;
+            p.hintRing.rotation.z += dt * 1.4;
+          } else {
+            p.hintRingMat.opacity = 0;
+          }
+        }
+
+        // 6. Update rainbow particles
+        for (let i = 0; i < PARTICLE_POOL_SIZE; i++) {
+          const p = particles[i];
+          if (!p.active) continue;
+          p.life += dt;
+          if (p.life >= p.maxLife) {
+            p.active = false;
+            p.mesh.visible = false;
+            continue;
+          }
+          p.vy -= p.gravity * dt;
+          p.mesh.position.x += p.vx * dt;
+          p.mesh.position.y += p.vy * dt;
+          p.mesh.position.z += p.vz * dt;
+          p.mesh.rotation.x += p.spin * dt;
+          p.mesh.rotation.y += p.spin * dt;
+          const remain = 1 - p.life / p.maxLife;
+          p.mesh.scale.setScalar(Math.max(0.01, remain));
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(animate);
+    }
+  </script>
+</body>
+</html>
